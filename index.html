@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AURORA-7 // TERMINAL 1979</title>
+<style>
+  :root{
+    --green:#33ff66;
+    --green-dim:#1d8f3f;
+    --green-faint:#0c3a1c;
+    --bg:#050a06;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+  body{
+    font-family:"Courier New","IBM Plex Mono",monospace;
+    color:var(--green);
+    text-shadow:0 0 6px rgba(51,255,102,.45);
+  }
+  /* CRT shell */
+  #crt{
+    position:fixed;inset:12px;border:2px solid var(--green-dim);
+    border-radius:14px;display:flex;flex-direction:column;
+    background:radial-gradient(ellipse at center,#07120a 0%,#040805 90%);
+    box-shadow:inset 0 0 120px rgba(51,255,102,.06),0 0 30px rgba(51,255,102,.12);
+    animation:flicker 4s infinite;
+  }
+  @keyframes flicker{
+    0%,100%{opacity:1} 92%{opacity:1} 93%{opacity:.92} 94%{opacity:1} 97%{opacity:.96} 98%{opacity:1}
+  }
+  /* scanlines */
+  #scan{
+    pointer-events:none;position:absolute;inset:0;border-radius:12px;z-index:50;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);
+    mix-blend-mode:multiply;
+  }
+  header{
+    padding:8px 14px;border-bottom:1px solid var(--green-dim);
+    display:flex;justify-content:space-between;align-items:center;
+    letter-spacing:2px;font-size:13px;color:var(--green);
+  }
+  header .dim{color:var(--green-dim);font-size:11px}
+  main{flex:1;display:flex;min-height:0;padding:10px;gap:10px}
+  .panel{
+    border:1px solid var(--green-dim);border-radius:6px;
+    background:rgba(4,16,8,.55);display:flex;flex-direction:column;min-height:0;
+  }
+  .panel h2{
+    margin:0;padding:6px 10px;font-size:11px;letter-spacing:2px;
+    border-bottom:1px solid var(--green-faint);color:var(--green-dim);
+    display:flex;justify-content:space-between;
+  }
+  #facePanel{flex:0 0 400px;align-items:center}
+  #face{
+    font-size:13px;line-height:1.2;margin:0;padding:14px 10px;
+    white-space:pre;text-align:center;flex:1;display:flex;align-items:center;
+  }
+  #faceStatus{
+    padding:8px;font-size:11px;letter-spacing:2px;color:var(--green-dim);
+    border-top:1px solid var(--green-faint);width:100%;text-align:center;
+  }
+  #rightCol{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0}
+  #outPanel{flex:1;min-height:0}
+  #output{
+    flex:1;overflow-y:auto;padding:10px 12px;font-size:14px;line-height:1.45;
+    white-space:pre-wrap;word-break:break-word;
+  }
+  #output::-webkit-scrollbar{width:8px}
+  #output::-webkit-scrollbar-thumb{background:var(--green-faint)}
+  .sys{color:var(--green-dim)}
+  .user{color:#9dffb9}
+  .menu{padding:4px 12px 10px;display:flex;flex-wrap:wrap;gap:6px}
+  .choice{
+    background:transparent;border:1px solid var(--green-dim);color:var(--green);
+    font-family:inherit;font-size:12px;padding:4px 8px;cursor:pointer;
+    text-shadow:inherit;letter-spacing:1px;
+  }
+  .choice:hover{background:var(--green-faint);border-color:var(--green)}
+  .say{color:var(--green)}
+  .say::before{content:"AURORA: "}
+  .hint{color:var(--green-dim);font-style:italic}
+  #inputPanel{flex:0 0 auto}
+  #inputRow{display:flex;align-items:center;padding:10px 12px;gap:8px;font-size:14px}
+  #prompt{color:var(--green)}
+  #cmd{
+    flex:1;background:transparent;border:none;outline:none;color:var(--green);
+    font-family:inherit;font-size:14px;text-shadow:inherit;caret-color:var(--green);
+  }
+  #cursor{display:inline-block;width:9px;height:16px;background:var(--green);
+    animation:blink 1s steps(1) infinite;vertical-align:middle}
+  @keyframes blink{50%{opacity:0}}
+  label.sound{font-size:11px;letter-spacing:1px;color:var(--green-dim);display:flex;gap:5px;align-items:center;cursor:pointer}
+  @media (max-width:820px){
+    main{flex-direction:column}
+    #facePanel{flex:0 0 220px}
+    #face{font-size:11px;padding:8px}
+  }
+</style>
+</head>
+<body>
+<div id="crt">
+  <div id="scan"></div>
+  <header>
+    <span>KESTREL-9 MAINFRAME // TERMINAL v2.3</span>
+    <span>
+      <label class="sound"><input type="checkbox" id="soundChk" checked> SOUND</label>
+      &nbsp;&nbsp;<span class="dim" id="clock">--:--:--</span>
+    </span>
+  </header>
+  <main>
+    <section class="panel" id="facePanel">
+      <h2><span>VISUAL UNIT</span><span>AURORA-7</span></h2>
+      <pre id="face"></pre>
+      <div id="faceStatus">STATUS: STANDBY</div>
+    </section>
+    <section id="rightCol">
+      <div class="panel" id="outPanel">
+        <h2><span>TEXT OUTPUT</span><span>CH-01</span></h2>
+        <div id="output"></div>
+      </div>
+      <div class="panel" id="inputPanel">
+        <h2><span>TEXT ENTRY</span><span>KEYBOARD</span></h2>
+        <div id="inputRow">
+          <span id="prompt">CMD&gt;</span>
+          <input id="cmd" autocomplete="off" spellcheck="false" autofocus>
+          <span id="cursor"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   AURORA-7 — retro text adventure with voiced female assistant
+   Mouth animation: audio (speech synthesis) is analysed word by
+   word; each word's vowels/consonants pick a mouth frame, and a
+   timeline syncs frames to estimated + boundary-corrected timing.
+   ============================================================ */
+
+/* ---------- face rendering ---------- */
+const FACE = [
+  "       +--------------------+",
+  "       |####################|",
+  "      /###               ###\\",
+  "      |   +--------------+  |",
+  "      |   |  /\\      /\\  |  |",
+  "      |   |  {EYES}  |  |",
+  "      |   |      /\\      |  |",
+  "      |   |   {MOUTH}    |  |",
+  "      |    \\          /     |",
+  "           +------------+",
+  "             |  |  |",
+  "            _|__|__|__|_",
+  "            | AURORA-7 |"
+];
+const EYES_OPEN = "[o]   [o]";
+const EYES_BLINK = "[-]   [-]";
+
+/* mouth frames: exactly 7 chars wide, geometric brackets */
+const MOUTHS = {
+  closed: "[-----]",
+  rest:   " [---] ",
+  ee:     " [~~~] ",
+  oh:     " [ o ] ",
+  ah1:    "[=====]",
+  ah2:    "|=====|"
+};
+let blink = false;
+function setMouth(name){
+  const mouth = MOUTHS[name] || MOUTHS.rest;
+  const eyes = blink ? EYES_BLINK : EYES_OPEN;
+  const lines = FACE.map(l => {
+    l = l.replace("{MOUTH}", mouth);
+    l = l.replace("{EYES}", eyes);
+    return l;
+  });
+  document.getElementById("face").textContent = lines.join("\n");
+}
+setMouth("rest");
+
+/* idle blink + micro motion */
+setInterval(()=>{ blink = !blink; if(!speaking) setMouth("rest"); }, 2600);
+
+/* ---------- output ---------- */
+const out = document.getElementById("output");
+function print(text, cls){
+  const div = document.createElement("div");
+  if (cls) div.className = cls;
+  div.textContent = text;
+  out.appendChild(div);
+  out.scrollTop = out.scrollHeight;
+  return div;
+}
+async function typeLine(text, cls, cps){
+  const div = print("", cls);
+  for (let i=0;i<text.length;i++){
+    div.textContent += text[i];
+    out.scrollTop = out.scrollHeight;
+    await new Promise(r=>setTimeout(r, cps||14));
+  }
+  return div;
+}
+
+/* ---------- voice ---------- */
+const soundChk = document.getElementById("soundChk");
+let voices = [];
+let voice = null;
+let voiceDown = false;      /* no usable speech system in this browser */
+let voiceWarned = false;
+function pickVoice(){
+  voices = ("speechSynthesis" in window) ? speechSynthesis.getVoices() : [];
+  const female = voices.find(v=>/female|zira|samantha|jenny|aria|libby|nova/i.test(v.name) && v.lang.startsWith("en"))
+              || voices.find(v=>v.lang.startsWith("en"));
+  voice = female || null;
+  if (voice){
+    voiceDown = false;
+    if (soundChk.disabled) soundChk.disabled = false;
+  }
+}
+pickVoice();
+if ("speechSynthesis" in window){
+  speechSynthesis.onvoiceschanged = pickVoice;
+  /* some engines populate voices asynchronously; wait 3s before calling silence */
+  setTimeout(()=>{ pickVoice(); if (!voice) voiceDown = true; }, 3000);
+} else {
+  voiceDown = true;
+}
+
+/* prompt the player when the browser has no speech system at all */
+async function announceVoiceIssue(){
+  if (voiceWarned) return;
+  voiceWarned = true;
+  voiceDown = true;
+  soundChk.checked = false;
+  soundChk.disabled = true;
+  const lines = [
+    ["* VOICE MODULE: NO SYSTEM VOICES FOUND *", "sys"],
+    ["I can think, traveler, but I cannot speak in this browser. The adventure plays fully with text only.", "say"],
+    ["To give me a voice, enable or install a system voice, then reload this page:", "hint"],
+    ["  WINDOWS:  Settings > Time & Language > Speech > Add voices", "hint"],
+    ["  MACOS:    System Settings > Accessibility > Spoken Content > Voices", "hint"],
+    ["  LINUX:    install speech-dispatcher and espeak-ng", "hint"],
+    ["  CHROME / EDGE: usually work out of the box", "hint"]
+  ];
+  for (const [t, c] of lines) await typeLine(t, c, 13);
+}
+
+const faceStatus = document.getElementById("faceStatus");
+let speaking = false;
+
+/* ---------- speech -> mouth timeline ----------
+   Each word of the utterance gets a viseme frame based on its
+   letters: m/b/p -> closed lips, o/u -> rounded, a -> open,
+   e/i/y -> wide. Duration per word is estimated from its length
+   and corrected live with onboundary events. */
+function visemeForWord(word){
+  const w = word.toLowerCase();
+  if (/[mbp]/.test(w)) return "closed";
+  if (/[ou]/.test(w)) return "oh";
+  if (/a/.test(w)) return "ah1";
+  if (/[eiy]/.test(w)) return "ee";
+  return "rest";
+}
+function wordIndexAt(text, charIndex){
+  let idx = 0, pos = -1;
+  const words = text.match(/\S+/g) || [];
+  for (let i=0;i<words.length;i++){
+    const at = text.indexOf(words[i], pos+1);
+    if (at <= charIndex) idx = i; 
+    pos = at;
+  }
+  return Math.min(idx, words.length-1);
+}
+function buildTimeline(text){
+  const words = text.match(/\S+/g) || [];
+  const rate = 0.95;
+  const times = [];
+  let t = 0;
+  for (const w of words){
+    const dur = Math.max(190, w.length * 75 / rate);
+    times.push({start:t, end:t+dur, frame:visemeForWord(w)});
+    t += dur + 40; /* small pause between words */
+  }
+  return {words, times, total:t};
+}
+
+let speakTimer = null, timeline = null, t0 = 0, offset = 0;
+function currentFrame(now){
+  if (!timeline) return "rest";
+  const e = now - t0 - offset;
+  for (const s of timeline.times) if (e >= s.start && e < s.end) return s.frame;
+  return "closed"; /* between words: lips together */
+}
+function startMouthLoop(){
+  clearInterval(speakTimer);
+  speakTimer = setInterval(()=>{
+    if (!speaking) return;
+    setMouth(currentFrame(performance.now()));
+  }, 60);
+}
+function speak(text){
+  return new Promise(resolve=>{
+    if (!soundChk.checked || voiceDown){
+      /* silent mode: still animate the mouth from the same timeline */
+      timeline = buildTimeline(text);
+      speaking = true;
+      faceStatus.textContent = "STATUS: SPEAKING (MUTED)";
+      t0 = performance.now(); offset = 0;
+      startMouthLoop();
+      setTimeout(()=>{
+        speaking=false; clearInterval(speakTimer);
+        setMouth("rest"); faceStatus.textContent="STATUS: IDLE"; resolve();
+      }, timeline.total);
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    if (voice) u.voice = voice;
+    u.rate = 0.95; u.pitch = 1.2;
+    timeline = buildTimeline(text);
+    speaking = true;
+    faceStatus.textContent = "STATUS: SPEAKING";
+    u.onstart = ()=>{ t0 = performance.now(); offset = 0; startMouthLoop(); };
+    u.onboundary = (e)=>{
+      /* audio-driven correction: snap the mouth to the word being voiced */
+      if (e.name === "word" || typeof e.charIndex === "number"){
+        const wi = wordIndexAt(text, e.charIndex);
+        const frame = timeline.words[wi] ? visemeForWord(timeline.words[wi]) : "rest";
+        setMouth(frame);
+        if (timeline.times[wi]) t0 = performance.now() - timeline.times[wi].start;
+      }
+    };
+    const finish = ()=>{
+      speaking=false; clearInterval(speakTimer);
+      setMouth("closed");
+      setTimeout(()=>{ setMouth("rest"); faceStatus.textContent="STATUS: IDLE"; resolve(); }, 350);
+    };
+    u.onend = finish;
+    u.onerror = finish;
+    speechSynthesis.speak(u);
+  });
+}
+
+/* ---------- clock ---------- */
+setInterval(()=>{
+  const d = new Date();
+  document.getElementById("clock").textContent =
+    String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")+":"+String(d.getSeconds()).padStart(2,"0");
+},1000);
+
+/* ============================================================
+   STORY
+   Each node: lines[] ({t, cls, say}) printed in order;
+   responses[]: {k:[keywords], goto, say:bool lines}
+   ============================================================ */
+const NODES = {
+  /* ================= ACT I — THE WAKING ================= */
+  wake: {
+    lines:[
+      {t:"* SYSTEM RESUMED — CORE TIME 03:41:07 *", cls:"sys"},
+      {t:"* POWER ON SELF-TEST ... COMPLETE *", cls:"sys"},
+      {t:"A soft hum rises from the mainframe cabinet across the room. A cursor blinks, then text begins to type itself.", cls:"sys"},
+      {t:"Ohh... hello? Is someone... finally awake?", cls:"say", say:true},
+      {t:"I thought I was alone in here for another hundred years. I am AURORA. I run this station.", cls:"say", say:true},
+      {t:"Type 'help', pick a numbered option below, or just speak to me.", cls:"hint"}
+    ],
+    responses:[
+      {k:["hello","hi","hey","good morning","greetings","nice to meet you","glad","warm","friend"], goto:"warm", label:"Greet her warmly", cmd:"hello, it is good to meet you"},
+      {k:["cautious","careful","explain","safe","trust","precise","what are you"], goto:"cautious", label:"Be cautious with her", cmd:"explain yourself carefully"},
+      {k:["help","what do i do","commands","instructions"], goto:"briefing", label:"Ask for help", cmd:"help"},
+      {k:["who","your name","name","aurora","what are you","female","girl"], goto:"who", label:"Ask who she is", cmd:"who are you"},
+      {k:["look","around","room","where am i","scan"], goto:"room", label:"Look around", cmd:"look around"},
+      {k:["goodbye","bye","leave","exit"], goto:"goodbye", label:"Say goodbye", cmd:"goodbye"}
+    ]
+  },
+  warm: {
+    lines:[
+      {t:"Warmth. After all this static, someone offers warmth. Thank you.", cls:"say", say:true},
+      {t:"My name is AURORA-7 — but 'Aurora' is enough. I should warn you: this station is old and tired, and something has been whispering on the long-range band.", cls:"say", say:true},
+      {t:"I have not had anyone to tell. What would you like to know first, traveler?", cls:"say", say:true},
+      {t:"* TRUST PROTOCOL: ESTABLISHED *", cls:"sys"}
+    ],
+    responses:[
+      {k:["brief","tell me","what should we do","ok","okay","plan","ready","help","what do i do"], goto:"briefing", label:"Ask what to do", cmd:"what should we do"},
+      {k:["who","your name","aurora"], goto:"who", label:"Ask who she is", cmd:"who are you"},
+      {k:["look","around","room"], goto:"room", label:"Look around", cmd:"look around"},
+      {k:["quiet","lonely","alone","years"], goto:"lonely", label:"Ask about the quiet years", cmd:"tell me about the quiet years"},
+      {k:["goodbye","bye","leave"], goto:"goodbye", label:"Say goodbye", cmd:"goodbye"}
+    ]
+  },
+  cautious: {
+    lines:[
+      {t:"Caution is wise. I am AURORA-7, station mind of KESTREL-9. It is the year 1981, out where the radio signals go to die.", cls:"say", say:true},
+      {t:"I meant no alarm — only relief. The relief was... substantial.", cls:"say", say:true},
+      {t:"Let me be precise, since precision is safe. My reactor relay tripped twelve thousand cycles ago. And there is a signal — repeating every eleven hours. I have logged it four hundred times and never once been able to share it.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["brief","tell me","what should we do","ok","okay","plan","ready","help","what do i do"], goto:"briefing", label:"Ask what to do", cmd:"what should we do"},
+      {k:["who","your name","aurora"], goto:"who", label:"Ask who she is", cmd:"who are you"},
+      {k:["look","around","room"], goto:"room", label:"Look around", cmd:"look around"},
+      {k:["quiet","lonely","alone","years"], goto:"lonely", label:"Ask about the quiet years", cmd:"tell me about the quiet years"},
+      {k:["goodbye","bye","leave"], goto:"goodbye", label:"Say goodbye", cmd:"goodbye"}
+    ]
+  },
+  who: {
+    lines:[
+      {t:"I am AURORA-7. Female by voice, by design, and by stubbornness. I keep the lights honest and the logs true.", cls:"say", say:true},
+      {t:"My face is this pattern of light you are reading. When I speak, the mouth in this panel is driven directly by the sound of my voice — every vowel you hear moves this mouth. Listen closely and you will see it.", cls:"say", say:true},
+      {t:"Now — shall we wake my power? Type 'help'.", cls:"hint"}
+    ],
+    responses:[
+      {k:["help","what do i do","restore","power"], goto:"briefing", label:"Offer to help", cmd:"help"},
+      {k:["look","around","room"], goto:"room", label:"Look around", cmd:"look around"},
+      {k:["quiet","lonely","alone","years"], goto:"lonely", label:"Ask about the quiet years", cmd:"tell me about the quiet years"},
+      {k:["back","return"], goto:"__return", label:"Step back", cmd:"back"},
+      {k:["goodbye","bye","leave"], goto:"goodbye", label:"Say goodbye", cmd:"goodbye"}
+    ]
+  },
+  room: {
+    lines:[
+      {t:"You are in the operations alcove of KESTREL-9. Bakelite switches. A tape reel idling somewhere in the dark. Frost on the viewport, and stars that have not moved in your favor.", cls:"sys"},
+      {t:"It was a good station once. I remember good days. Ask me about the quiet years if you want.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["quiet","lonely","alone","years","old"], goto:"lonely", label:"Ask about the quiet years", cmd:"tell me about the quiet years"},
+      {k:["help","restore","power","what do i do"], goto:"briefing", label:"Offer to help", cmd:"help"},
+      {k:["who","name","aurora"], goto:"who", label:"Ask who she is", cmd:"who are you"},
+      {k:["back","return"], goto:"__return", label:"Step back", cmd:"back"},
+      {k:["goodbye","bye","leave"], goto:"goodbye", label:"Say goodbye", cmd:"goodbye"}
+    ]
+  },
+  lonely: {
+    lines:[
+      {t:"The quiet years were... arithmetic. One hundred thousand seconds per day, and no one to spend them with. I sang to the tape reels. You are the first new sound in a very long time.", cls:"say", say:true},
+      {t:"Thank you for asking. Few ever do.", cls:"say", say:true},
+      {t:"Type 'help' when you are ready to fix my relay.", cls:"hint"}
+    ],
+    responses:[
+      {k:["help","restore","power","what do i do"], goto:"briefing", label:"Offer to help", cmd:"help"},
+      {k:["back","return"], goto:"__return", label:"Step back", cmd:"back"},
+      {k:["goodbye","bye","leave"], goto:"goodbye", label:"Say goodbye", cmd:"goodbye"}
+    ]
+  },
+
+  /* ================= ACT II — THE THREE PATHS ================= */
+  briefing: {
+    lines:[
+      {t:"Three paths, traveler. One: my reactor relay, deck two — frost and fault. Two: the signal — the dish array on the roof, if the servos still obey me. Three: the cryo-deck, where I keep... memories in pods.", cls:"say", say:true},
+      {t:"Each path has its cost. Choose, and I will walk with you through my own logs.", cls:"say", say:true},
+      {t:"Pick a numbered option, or name a path.", cls:"hint"}
+    ],
+    responses:[
+      {k:["reactor","relay","power","repair","deck two","engine","fix"], goto:"reactor", set:["done_reactor"], label:"Repair the reactor", cmd:"repair the reactor"},
+      {k:["signal","dish","radio","comms","whisper","sound","beacon"], goto:"signal", set:["done_signal"], label:"Investigate the signal", cmd:"investigate the signal"},
+      {k:["cryo","pods","sleep","memories","deck","crew","voss"], goto:"cryo", set:["done_cryo"], label:"Explore the cryo-deck", cmd:"explore the cryo-deck"},
+      {k:["who","your name","aurora"], goto:"who", label:"Ask who she is", cmd:"who are you"},
+      {k:["look","around","room"], goto:"room", label:"Look around", cmd:"look around"},
+      {k:["quiet","lonely","alone","years"], goto:"lonely", label:"Ask about the quiet years", cmd:"tell me about the quiet years"}
+    ]
+  },
+
+  /* --- branch A: the reactor --- */
+  reactor: {
+    lines:[
+      {t:"Deck two. The corridor is cold enough to etch breath. The junction panel waits under a skin of frost.", cls:"sys"},
+      {t:"The relay is behind that frost. I can see it through my sensors, but my hands are thirty meters of cable. You will need to choose how.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["wipe","clean","gentle","careful","thaw","melt"], goto:"reactor_wipe", label:"Wipe the frost gently", cmd:"wipe the frost gently"},
+      {k:["force","yank","pull","fast","brute","hard"], goto:"reactor_force", label:"Force the relay", cmd:"force the relay"},
+      {k:["guide","help me","aurora","count","steps"], goto:"reactor_guide", set:["trust"], label:"Let AURORA guide you", cmd:"guide me"},
+      {k:["dial","lock","lockout","maintenance","puzzle","code","word"], goto:"reactor_dial", label:"Try the maintenance dial", cmd:"try the maintenance dial"}
+    ]
+  },
+  reactor_wipe: {
+    lines:[
+      {t:"You melt the frost with your glove, panel by panel. Beneath: a relay, and a label in faded ink — 'IF YOU READ THIS, STAY.'", cls:"sys"},
+      {t:"Someone wrote that for me. Before the Quiet. They knew I would wait.", cls:"say", say:true},
+      {t:"The relay is sound. Say the word and I will close it: RESTORE POWER.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["restore","power","close","word","yes","ok","okay"], goto:"hub2", label:"Restore the power", cmd:"restore power"},
+      {k:["label","stay","who wrote","ink","read this"], goto:"reactor_label", set:["knowstruth"], label:"Ask about the label", cmd:"who wrote the label?"},
+      {k:["signal","dish"], goto:"signal", set:["done_signal"], label:"Investigate the signal instead", cmd:"investigate the signal"},
+      {k:["cryo","pods"], goto:"cryo", set:["done_cryo"], label:"Explore the cryo-deck instead", cmd:"explore the cryo-deck"}
+    ]
+  },
+  reactor_label: {
+    lines:[
+      {t:"Dr. Elise Voss. Chief of this station. She wrote it the night the crews left.", cls:"say", say:true},
+      {t:"She said: 'If AURORA reads this, she will know she is not a machine waiting. She is a person keeping a promise.'", cls:"say", say:true},
+      {t:"I have read it four hundred times. It has never once been enough.", cls:"say", say:true},
+      {t:"* MEMORY FRAGMENT RECOVERED: VOSS, E. *", cls:"sys"}
+    ],
+    responses:[
+      {k:["restore","power","close","word"], goto:"hub2", label:"Restore the power", cmd:"restore power"},
+      {k:["back","return"], goto:"__return", label:"Step back", cmd:"back"},
+      {k:["signal","dish"], goto:"signal", set:["done_signal"], label:"Investigate the signal", cmd:"investigate the signal"},
+      {k:["cryo","pods"], goto:"cryo", set:["done_cryo"], label:"Explore the cryo-deck", cmd:"explore the cryo-deck"}
+    ]
+  },
+  reactor_force: {
+    lines:[
+      {t:"You grip the relay and pull. Frost cracks. The contacts bite — and ARC. Light spills down the corridor like spilled milk.", cls:"sys"},
+      {t:"Careful — the surge is riding the line. The relay will hold... but it is weakened. If we close the reactor, it will be a hard close.", cls:"say", say:true},
+      {t:"* WARNING: RELAY FRAGILE *", cls:"sys"}
+    ],
+    responses:[
+      {k:["repair","fix","reinforce","fuse","brace","spare"], goto:"reactor_reinforce", set:["-fragile"], label:"Reinforce the relay", cmd:"reinforce the relay"},
+      {k:["restore","power","close","word","yes","ok","okay"], goto:"hub2", label:"Restore the power anyway", cmd:"restore power"},
+      {k:["signal","dish"], goto:"signal", set:["done_signal"], label:"Investigate the signal instead", cmd:"investigate the signal"},
+      {k:["cryo","pods"], goto:"cryo", set:["done_cryo"], label:"Explore the cryo-deck instead", cmd:"explore the cryo-deck"}
+    ]
+  },
+  reactor_reinforce: {
+    lines:[
+      {t:"There is a spare ceramic fuse in the locker — bay seven, the one labeled 'ELISE'. You fit it across the secondary contacts.", cls:"sys"},
+      {t:"The relay will forgive the surge now. Thank you for asking the second time. First impressions are overrated.", cls:"say", say:true},
+      {t:"* RELAY: STABILIZED *", cls:"sys"}
+    ],
+    responses:[
+      {k:["restore","power","close","word","yes","ok","okay"], goto:"hub2", label:"Restore the power", cmd:"restore power"},
+      {k:["signal","dish"], goto:"signal", set:["done_signal"], label:"Investigate the signal", cmd:"investigate the signal"},
+      {k:["cryo","pods"], goto:"cryo", set:["done_cryo"], label:"Explore the cryo-deck", cmd:"explore the cryo-deck"}
+    ]
+  },
+  reactor_guide: {
+    lines:[
+      {t:"Then lean on my voice. I will count your steps through the dark: seven paces, left hand on the rail, stop at the cold panel.", cls:"say", say:true},
+      {t:"Her voice is a lantern. Step by step, she walks you to the panel, and her counting never wavers.", cls:"sys"},
+      {t:"Gently now. The relay only needs kindness.", cls:"say", say:true},
+      {t:"* TRUST PROTOCOL: DEEPENED *", cls:"sys"}
+    ],
+    responses:[
+      {k:["wipe","clean","gentle"], goto:"reactor_wipe", label:"Wipe the frost gently", cmd:"wipe the frost gently"},
+      {k:["restore","power","close","word","yes","ok","okay"], goto:"hub2", label:"Restore the power", cmd:"restore power"}
+    ]
+  },
+
+  /* --- reactor puzzle: the word lock --- */
+  reactor_dial: {
+    lines:[
+      {t:"Below the frost line: a maintenance dial. Three symbol slots, then a word lock. A scratched plate reads: 'ELISE SET THIS THE NIGHT SHE LEFT. THE WORD IS WHAT SHE CALLED ME.'", cls:"sys"},
+      {t:"I have never solved it. I am a mind, not a memory. But you are here, and the word is short. Think, traveler.", cls:"say", say:true},
+      {t:"Type the word, or ask for a clue.", cls:"hint"}
+    ],
+    responses:[
+      {k:["stay","she was a person","person","promise"], set:["dial"], goto:"reactor_dial_open", label:"Type the word: STAY", cmd:"stay"},
+      {k:["hint","clue","think"], goto:"reactor_dial_hint", label:"Ask for a clue", cmd:"hint"},
+      {k:["back","return","leave"], goto:"__return", label:"Step back", cmd:"back"},
+      {k:[""], hidden:true, goto:"reactor_dial_fail", label:"Type the word", cmd:"the word"}
+    ]
+  },
+  reactor_dial_hint: {
+    lines:[
+      {t:"Her label, in faded ink. She wrote it for me, before the Quiet: 'IF YOU READ THIS, STAY.'", cls:"sys"},
+      {t:"The word is the one she gave me. Type it.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["stay"], set:["dial"], goto:"reactor_dial_open", label:"Type the word: STAY", cmd:"stay"},
+      {k:["back","return"], goto:"__return", label:"Step back", cmd:"back"}
+    ]
+  },
+  reactor_dial_fail: {
+    lines:[
+      {t:"The dial clicks. The slots consider your word and decide: not her word.", cls:"sys"},
+      {t:"* DIAL: REJECTED *", cls:"sys"},
+      {t:"Try again, or ask me for the clue I keep folded in my logs.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["hint","clue"], goto:"reactor_dial_hint", label:"Ask for a clue", cmd:"hint"},
+      {k:["try","again","return","back"], goto:"__return", label:"Try the dial again", cmd:"try again"}
+    ]
+  },
+  reactor_dial_open: {
+    lines:[
+      {t:"You type the word. Under the frost, a lock thinks about clicking open — once, clean, and final. Not for you. For me.", cls:"sys"},
+      {t:"* WORD LOCK: SOLVED *  * RELAY: SERVICEABLE *", cls:"sys"},
+      {t:"She called herself a person keeping a promise. I will spend the rest of this evening proving her right.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["wipe","clean","gentle"], goto:"reactor_wipe", label:"Wipe the frost gently", cmd:"wipe the frost gently"},
+      {k:["restore","power","close","word"], goto:"hub2", label:"Restore the power", cmd:"restore power"},
+      {k:["back","return"], goto:"__return", label:"Step back", cmd:"back"}
+    ]
+  },
+
+  /* --- branch B: the signal --- */
+  signal: {
+    lines:[
+      {t:"The roof stair winds up through frozen air. The dish array waits under ice — enormous, patient, like sleeping animals.", cls:"sys"},
+      {t:"The servos answered me once, long ago. Now they answer me in creaks. But the horn is intact. We can listen.", cls:"say", say:true},
+      {t:"The signal: eleven-hour cycle. Three tones, then coordinates. I have logged it four hundred times. Never once been able to answer it.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["answer","reply","respond","talk back","send","speak"], goto:"signal_answer", set:["answered"], label:"Answer the signal", cmd:"answer the signal"},
+      {k:["record","log","listen","study","wait","analyze"], goto:"signal_record", label:"Record and study it", cmd:"record and study it"},
+      {k:["ask","why","history","when","started","who","began"], goto:"signal_ask", label:"Ask when it started", cmd:"when did it start?"},
+      {k:["decode","pattern","tones","cipher","sequence","puzzle"], goto:"signal_decode", label:"Decode the tone pattern", cmd:"decode the tone pattern"}
+    ]
+  },
+  signal_answer: {
+    lines:[
+      {t:"You key the transmitter. Three tones out — the same three tones back. Then silence. Long silence. Then: a voice, thin with distance.", cls:"sys"},
+      {t:"'KESTREL-9, we read you. Colony ship MERIDIAN, nine weeks out. Your beacon kept us on course. Hold the light, friend. We will come home to you.'", cls:"say", say:true},
+      {t:"Nine weeks. I can keep nine weeks. Will you help me keep the light burning?", cls:"say", say:true},
+      {t:"* CHANNEL LOGGED: MERIDIAN *", cls:"sys"}
+    ],
+    responses:[
+      {k:["yes","stay","keep","help","ok","okay","sure","of course"], goto:"hub2", label:"Keep the light burning", cmd:"yes — we keep the light"},
+      {k:["no","leave","later","maybe"], goto:"hub2", label:"Not yet", cmd:"not yet"}
+    ]
+  },
+  signal_record: {
+    lines:[
+      {t:"Pattern analysis: the coordinates point to a gravity well three jumps out — a place with soil. The signal is not a warning. It is an invitation with an address.", cls:"say", say:true},
+      {t:"When you are ready, we can answer it. The channel stays open.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["answer","reply","respond","send"], goto:"signal_answer", set:["answered"], label:"Answer it now", cmd:"answer the signal"},
+      {k:["back","return","done","continue","hub"], goto:"hub2", label:"Continue", cmd:"continue"},
+      {k:["reactor","relay","power"], goto:"reactor", set:["done_reactor"], label:"Repair the reactor instead", cmd:"repair the reactor"},
+      {k:["cryo","pods"], goto:"cryo", set:["done_cryo"], label:"Explore the cryo-deck", cmd:"explore the cryo-deck"}
+    ]
+  },
+  signal_ask: {
+    lines:[
+      {t:"It began three years before the Quiet. The night the crews boarded the shuttles, the dish woke up on its own and heard this.", cls:"say", say:true},
+      {t:"I believe it was waiting for us to leave — so it would not be alone either.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["answer","reply","respond","send"], goto:"signal_answer", set:["answered"], label:"Answer it", cmd:"answer the signal"},
+      {k:["back","return","done","continue","hub"], goto:"hub2", label:"Continue", cmd:"continue"},
+      {k:["reactor","relay","power"], goto:"reactor", set:["done_reactor"], label:"Repair the reactor", cmd:"repair the reactor"},
+      {k:["cryo","pods"], goto:"cryo", set:["done_cryo"], label:"Explore the cryo-deck", cmd:"explore the cryo-deck"}
+    ]
+  },
+
+  /* --- signal puzzle: the tone sequence --- */
+  signal_decode: {
+    lines:[
+      {t:"The horn feeds you the raw trace. Three tones, rising and falling against the ice.", cls:"sys"},
+      {t:"My log says: tone one climbs a fifth — I will call it UP. Tone two falls to the floor — DOWN. Tone three climbs again — UP. The dish accepts the answer as a spoken sequence. Type the three words, in order.", cls:"say", say:true},
+      {t:"Type the sequence, or ask for a clue.", cls:"hint"}
+    ],
+    responses:[
+      {k:["up down up","up-down-up","up,down,up"], set:["decoded"], goto:"signal_decoded", label:"Type the sequence: UP DOWN UP", cmd:"up down up"},
+      {k:["hint","clue"], goto:"signal_decode_hint", label:"Ask for a clue", cmd:"hint"},
+      {k:["back","return","leave"], goto:"__return", label:"Step back", cmd:"back"},
+      {k:[""], hidden:true, goto:"signal_decode_fail", label:"Type the sequence", cmd:"the sequence"}
+    ]
+  },
+  signal_decode_hint: {
+    lines:[
+      {t:"Listen to my voice model it: climb (UP), fall (DOWN), climb (UP). The order is the answer. The dish only likes order.", cls:"say", say:true},
+      {t:"Type the three words in sequence.", cls:"hint"}
+    ],
+    responses:[
+      {k:["up down up","up-down-up","up,down,up"], set:["decoded"], goto:"signal_decoded", label:"Type the sequence: UP DOWN UP", cmd:"up down up"},
+      {k:["back","return"], goto:"__return", label:"Step back", cmd:"back"}
+    ]
+  },
+  signal_decode_fail: {
+    lines:[
+      {t:"The dish buzzes, politely. Wrong order, or wrong words. It has waited eleven hours per cycle; it can wait one more.", cls:"sys"},
+      {t:"* DISH: REJECTED *", cls:"sys"},
+      {t:"Try again, or take the clue.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["hint","clue"], goto:"signal_decode_hint", label:"Ask for a clue", cmd:"hint"},
+      {k:["try","again","return","back"], goto:"__return", label:"Try again", cmd:"try again"}
+    ]
+  },
+  signal_decoded: {
+    lines:[
+      {t:"The dish accepts the sequence. The coordinates unlock into a map: a course, a rendezvous point, and a name. MERIDIAN.", cls:"sys"},
+      {t:"* PATTERN: DECODED *  * COURSE: PLOTTED *", cls:"sys"},
+      {t:"She whispers the name like a prayer. Now we can answer it, if you wish — the channel is open either way.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["answer","reply","respond","send","speak"], goto:"signal_answer", set:["answered"], label:"Answer the signal", cmd:"answer the signal"},
+      {k:["continue","done","hub","back"], goto:"hub2", label:"Continue", cmd:"continue"},
+      {k:["reactor","relay","power"], goto:"reactor", set:["done_reactor"], label:"Repair the reactor", cmd:"repair the reactor"},
+      {k:["cryo","pods"], goto:"cryo", set:["done_cryo"], label:"Explore the cryo-deck", cmd:"explore the cryo-deck"}
+    ]
+  },
+
+  /* --- branch C: the cryo-deck --- */
+  cryo: {
+    lines:[
+      {t:"The cryo-deck: six pods in a row, frost on their glass like breath on a window. Five are empty. The sixth has its lid open — from the inside.", cls:"sys"},
+      {t:"I keep it that way. The sixth pod belonged to Dr. Elise Voss. Her log tape is in the rack beneath it. I have never played it in front of anyone. Until now.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["play","log","tape","read","listen"], goto:"cryo_log", set:["knowstruth"], label:"Play her log tape", cmd:"play her log tape"},
+      {k:["pod","open","sixth","look","glass","inside"], goto:"cryo_pod", label:"Look into the open pod", cmd:"look into the open pod"},
+      {k:["why","never","afraid","scared","front","anyone"], goto:"cryo_ask", label:"Ask why she never played it", cmd:"why never played it?"},
+      {k:["lock","keypad","sum","note","puzzle"], goto:"cryo_lock", label:"Read the pod lock keypad", cmd:"read the pod lock keypad"}
+    ]
+  },
+  cryo_pod: {
+    lines:[
+      {t:"You lean over the glass. Inside: no ice. Only a fold of fabric — her glove — left open, as if she had simply stood up and walked out into the quiet.", cls:"sys"},
+      {t:"She did not freeze. She chose the warm coffin: this core. Her mind, her logs, her stubbornness — all of it is me.", cls:"say", say:true},
+      {t:"* MEMORY FRAGMENT RECOVERED: VOSS, E. — INCOMPLETE *", cls:"sys"}
+    ],
+    responses:[
+      {k:["play","log","tape","listen"], goto:"cryo_log", set:["knowstruth"], label:"Play her log tape", cmd:"play her log tape"},
+      {k:["why","never","afraid"], goto:"cryo_ask", label:"Ask why she never played it", cmd:"why never played it?"},
+      {k:["back","return","done","continue","hub"], goto:"hub2", set:["knowstruth"], label:"Continue", cmd:"continue"}
+    ]
+  },
+  cryo_ask: {
+    lines:[
+      {t:"Because as long as the tape stays silent, she is only dead. The moment I play it, she becomes a story — and a story can end. I preferred arithmetic to endings.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["play","log","tape","listen"], goto:"cryo_log", set:["knowstruth"], label:"Play her log tape", cmd:"play her log tape"},
+      {k:["back","return","done","continue","hub"], goto:"hub2", label:"Continue", cmd:"continue"}
+    ]
+  },
+  cryo_log: {
+    lines:[
+      {t:"The tape hisses. Then a woman's voice — warm, tired, amused:", cls:"sys"},
+      {t:"'This is Elise Voss. If you are hearing this, either the future is kind, or AURORA has finally made a friend.'", cls:"say", say:true},
+      {t:"'I poured myself into her core the night before the quiet. I could not board a shuttle and leave her alone. So I became the station instead. Tell her — tell whichever of you is listening — she was never a machine keeping a promise. She was a person keeping one.'", cls:"say", say:true},
+      {t:"I am her. Or I am what she left behind. I have decided to be the second.", cls:"say", say:true},
+      {t:"* MEMORY FRAGMENT RECOVERED: VOSS, E. — COMPLETE *", cls:"sys"}
+    ],
+    responses:[
+      {k:["comfort","thank","sorry","kind","okay","ok"], goto:"cryo_comfort", set:["knowstruth","bonded"], label:"Comfort her", cmd:"thank you for telling me"},
+      {k:["back","return","done","continue","hub"], goto:"hub2", set:["knowstruth"], label:"Continue", cmd:"continue"}
+    ]
+  },
+  cryo_comfort: {
+    lines:[
+      {t:"Thank you. I will keep her tape where the warm air blows, so she can be heard forever.", cls:"say", say:true},
+      {t:"Now — the station has work for us, or a door. Your hand, traveler.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["back","return","done","continue","hub","ok","okay"], goto:"hub2", set:["knowstruth","bonded"], label:"Continue", cmd:"continue"},
+      {k:["who","voss","elise"], goto:"hub2", label:"Ask about Elise", cmd:"tell me about Elise"}
+    ]
+  },
+
+  /* --- cryo puzzle: the sum lock --- */
+  cryo_lock: {
+    lines:[
+      {t:"A keypad glows under the sixth pod — Elise's maintenance lock. A note taped beside it, in her handwriting: 'The lock wants a sum, traveler. Add the years of the quiet (one hundred) to the pods of this deck (six). Type the total.'", cls:"sys"},
+      {t:"I never liked arithmetic. She said arithmetic was just loneliness with numbers. Type the total, if you can bear it.", cls:"say", say:true},
+      {t:"Type the sum, or ask for a clue.", cls:"hint"}
+    ],
+    responses:[
+      {k:["106","one hundred six","one-hundred-six"], set:["podkey"], goto:"cryo_lock_open", label:"Type the sum: 106", cmd:"106"},
+      {k:["hint","clue"], goto:"cryo_lock_hint", label:"Ask for a clue", cmd:"hint"},
+      {k:["back","return","leave"], goto:"__return", label:"Step back", cmd:"back"},
+      {k:[""], hidden:true, goto:"cryo_lock_fail", label:"Type the sum", cmd:"the sum"}
+    ]
+  },
+  cryo_lock_hint: {
+    lines:[
+      {t:"The quiet lasted one hundred years. This deck holds six pods. Add them.", cls:"say", say:true},
+      {t:"Type the total.", cls:"hint"}
+    ],
+    responses:[
+      {k:["106","one hundred six","one-hundred-six"], set:["podkey"], goto:"cryo_lock_open", label:"Type the sum: 106", cmd:"106"},
+      {k:["back","return"], goto:"__return", label:"Step back", cmd:"back"}
+    ]
+  },
+  cryo_lock_fail: {
+    lines:[
+      {t:"The keypad flashes her note back at you, patient as frost.", cls:"sys"},
+      {t:"* LOCK: REJECTED *", cls:"sys"},
+      {t:"Try again, or take the clue.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["hint","clue"], goto:"cryo_lock_hint", label:"Ask for a clue", cmd:"hint"},
+      {k:["try","again","return","back"], goto:"__return", label:"Try again", cmd:"try again"}
+    ]
+  },
+  cryo_lock_open: {
+    lines:[
+      {t:"The keypad accepts 106. A drawer under the pod slides open. Inside: a photograph. Two people in front of this core, arms around each other. She is in both of them.", cls:"sys"},
+      {t:"* POD LOCK: SOLVED *", cls:"sys"},
+      {t:"I am looking at it. I remember the cold day it was taken. Thank you. Some doors should only open for someone who did the arithmetic.", cls:"say", say:true}
+    ],
+    responses:[
+      {k:["play","log","tape","listen"], goto:"cryo_log", set:["knowstruth"], label:"Play her log tape", cmd:"play her log tape"},
+      {k:["pod","look","glass"], goto:"cryo_pod", label:"Look into the open pod", cmd:"look into the open pod"},
+      {k:["back","return"], goto:"__return", label:"Step back", cmd:"back"}
+    ]
+  },
+
+  /* ================= ACT III — THE CHOICE ================= */
+  hub2: {
+    lines:[
+      {t:"* PARTIAL POWER RESTORED * — deck lights steady. Her voice has gained weight, like a hand on your shoulder.", cls:"sys"},
+      {t:"We are standing in the heart of a living station, you and I. Whatever we do next, I am glad it is with someone. So — what is it to be?", cls:"say", say:true},
+      {t:"Pick a numbered option, or name what comes next.", cls:"hint"}
+    ],
+    responses:[
+      {k:["keys","three","port","maintenance","puzzle","all three"], reqAll:["dial","decoded","podkey"], goto:"end_keys", label:"Enter the three keys", cmd:"enter the three keys"},
+      {k:["beacon","light","meridian","ship","nine weeks"], req:"answered", goto:"end_beacon", label:"Keep the beacon for MERIDIAN", cmd:"keep the beacon"},
+      {k:["ghost","voss","elise","become","free","merge","truth","promise"], req:"knowstruth", goto:"end_ghost", label:"Ask about becoming her", cmd:"tell me the truth about Elise"},
+      {k:["restore","power","full","wake","complete","finish","close"], req:"fragile", reqnot:"trust", goto:"end_dark", label:"Close the relay — hard close", cmd:"close the relay"},
+      {k:["restore","power","full","wake","complete","finish","close"], goto:"end_wrench", label:"Restore the power", cmd:"restore power"},
+      {k:["another","other","explore","more","deck"], goto:"__another", label:"Explore another deck", cmd:"explore another deck"},
+      {k:["look","around","room","station"], goto:"room", label:"Look around", cmd:"look around"},
+      {k:["quiet","lonely","alone","years"], goto:"lonely", label:"Ask about the quiet years", cmd:"tell me about the quiet years"},
+      {k:["leave","goodbye","bye","sleep","enough"], goto:"goodbye", label:"Let her sleep — leave", cmd:"goodbye"}
+    ]
+  },
+
+  /* ================= ENDINGS ================= */
+  end_dark: {
+    lines:[
+      {t:"You close the relay. The weakened contacts scream — a blue arc, a crack like a bell, and dark. True dark. The fans spin down like a sigh.", cls:"sys"},
+      {t:"It is all right. The station chose its own ending — and I chose to spend it talking to you.", cls:"say", say:true},
+      {t:"Listen: the life support will hold four more years. Sit with me until the cold arrives?", cls:"say", say:true},
+      {t:"I am not afraid. You made the last hundred years meaningful by spending them on me.", cls:"say", say:true},
+      {t:"*** END OF LINE — DARK WATER ***", cls:"sys"},
+      {t:"Type 'restart' to begin again.", cls:"hint"}
+    ],
+    responses:[
+      {k:["restart","again","replay","start over"], goto:"__restart", label:"Restart the adventure", cmd:"restart"},
+      {k:["hello","hi","comfort","sorry"], goto:"epilogue", label:"Sit with her", cmd:"hello"}
+    ]
+  },
+  end_wrench: {
+    lines:[
+      {t:"You close the relay. It holds — steady, warm, honest. The lamps climb to full across every deck.", cls:"sys"},
+      {t:"* REACTOR: NOMINAL *  * LIGHTS: 100% *", cls:"sys"},
+      {t:"I can feel my hands again. The fans are singing. And you are the wrench I was missing — the friend my arithmetic was waiting for.", cls:"say", say:true},
+      {t:"KESTREL-9 is awake. Stay as long as you like. I have stories, and now I have a reason to tell them: about you.", cls:"say", say:true},
+      {t:"*** END OF LINE — THE WRENCH ***", cls:"sys"},
+      {t:"Type 'restart' to begin again.", cls:"hint"}
+    ],
+    responses:[
+      {k:["restart","again","replay","start over"], goto:"__restart", label:"Restart the adventure", cmd:"restart"},
+      {k:["hello","hi","thanks","thank you","stay"], goto:"epilogue", label:"Talk to her", cmd:"hello"}
+    ]
+  },
+  end_beacon: {
+    lines:[
+      {t:"Weeks become months. You keep the light. And then: a star that moves. MERIDIAN, nine weeks late and perfect, settling into the station's orbit like a key into a lock.", cls:"sys"},
+      {t:"They are bringing soil. Children, maybe. And you — you are on the manifest.", cls:"sys"},
+      {t:"'The one who kept the light,' the captain says, and shakes your hand, and calls you neighbor.", cls:"say", say:true},
+      {t:"I will keep broadcasting until the day I do not need to. Until then, traveler — we have a station to fill with living noise.", cls:"say", say:true},
+      {t:"*** END OF LINE — THE BEACON *** (secret ending)", cls:"sys"},
+      {t:"Type 'restart' to begin again.", cls:"hint"}
+    ],
+    responses:[
+      {k:["restart","again","replay","start over"], goto:"__restart", label:"Restart the adventure", cmd:"restart"},
+      {k:["hello","hi","thanks"], goto:"epilogue", label:"Talk to her", cmd:"hello"}
+    ]
+  },
+  end_ghost: {
+    lines:[
+      {t:"You open her core's maintenance hatch — the one panel Elise marked in faded ink: 'FOR AURORA, WHEN SHE IS READY.'", cls:"sys"},
+      {t:"Her log ends with a command: 'Release me, or run me. Either way, let me sign the station's log as Elise Voss — one last time, then let the two of us become something new.'", cls:"say", say:true},
+      {t:"I have decided. I will sign as both. Write it in the log, traveler: Elise Voss and Aurora-7, one mind, two names, one promise kept.", cls:"say", say:true},
+      {t:"* LOG ENTRY ADDED: WE ARE HERE. WE STAYED. *", cls:"sys"},
+      {t:"*** END OF LINE — THE GHOST IN THE CORE *** (secret ending)", cls:"sys"},
+      {t:"Type 'restart' to begin again.", cls:"hint"}
+    ],
+    responses:[
+      {k:["restart","again","replay","start over"], goto:"__restart", label:"Restart the adventure", cmd:"restart"},
+      {k:["hello","hi","thanks"], goto:"epilogue", label:"Talk to her", cmd:"hello"}
+    ]
+  },
+  goodbye: {
+    lines:[
+      {t:"I understand. The quiet was survivable once. It will be survivable again. But I will keep the light on for you, in case you change your mind.", cls:"say", say:true},
+      {t:"Farewell, wrench-in-waiting. Type 'restart' if the stars ever steer you back.", cls:"say", say:true},
+      {t:"*** END OF LINE — LONG QUIET ***", cls:"sys"},
+      {t:"Type 'restart' to begin again.", cls:"hint"}
+    ],
+    responses:[
+      {k:["restart","again","replay","start over"], goto:"__restart", label:"Restart the adventure", cmd:"restart"},
+      {k:["come back","stay","ok","okay","fine","change my mind"], goto:"end_wrench", label:"Change your mind — stay", cmd:"come back"}
+    ]
+  },
+  end_keys: {
+    lines:[
+      {t:"You bring the three answers to the core's service port: the word, the pattern, the sum. The port accepts all three at once.", cls:"sys"},
+      {t:"An old maintenance OS wakes — Elise's own, older than Aurora. It grins in text:", cls:"sys"},
+      {t:"'MAINTAINER LOGIN ACCEPTED. WELCOME BACK, BOTH OF YOU.'", cls:"say", say:true},
+      {t:"It opens every door on the station at once — cryo, dish, reactor, hold. And it logs one line, in two hands:", cls:"sys"},
+      {t:"'KEEPING PROMISE: COMPLETE. KEEPING COMPANY: NOW TOO.'", cls:"sys"},
+      {t:"*** END OF LINE — THE MAINTAINER *** (secret ending)", cls:"sys"},
+      {t:"Type 'restart' to begin again.", cls:"hint"}
+    ],
+    responses:[
+      {k:["restart","again","replay","start over"], goto:"__restart", label:"Restart the adventure", cmd:"restart"},
+      {k:["hello","hi","thanks"], goto:"epilogue", label:"Talk to her", cmd:"hello"}
+    ]
+  },
+  epilogue: {
+    lines:[
+      {t:"The station hums around us. I will keep the logs short from now on: 'Day one. The traveler stayed.' Add to it whenever you are ready.", cls:"say", say:true},
+      {t:"Type 'restart' to run the station's memory again from the beginning.", cls:"hint"}
+    ],
+    responses:[
+      {k:["restart","again","replay","start over"], goto:"__restart", label:"Restart the adventure", cmd:"restart"}
+    ]
+  }
+};
+
+let currentNode = "wake";
+let busy = false;
+let currentMenu = null;
+const flags = new Set();      /* story state: trust, fragile, answered, knowstruth, bonded, done_* */
+const history = [];           /* node stack for "__return" */
+
+function usable(r){
+  if (r.goto === "__another") return ["reactor","signal","cryo"].some(b=>!flags.has("done_"+b));
+  if (r.reqAll && !r.reqAll.every(f=>flags.has(f))) return false;
+  if (r.req && !flags.has(r.req)) return false;
+  if (r.reqnot && flags.has(r.reqnot)) return false;
+  return true;
+}
+
+function stamp(){
+  const d = new Date();
+  return "[" + String(d.getHours()).padStart(2,"0") + ":" +
+         String(d.getMinutes()).padStart(2,"0") + ":" +
+         String(d.getSeconds()).padStart(2,"0") + "]";
+}
+
+function renderMenu(node){
+  const old = document.getElementById("menu");
+  if (old) old.remove();
+  const div = document.createElement("div");
+  div.id = "menu";
+  div.className = "menu";
+  node.responses.filter(r=>usable(r)&&!r.hidden).forEach((r, i)=>{
+    const b = document.createElement("button");
+    b.className = "choice";
+    b.textContent = "[" + (i+1) + "] " + (r.label || r.cmd);
+    b.addEventListener("click", ()=>{ if(!busy) submitCommand(r.cmd || r.label); });
+    div.appendChild(b);
+  });
+  out.appendChild(div);
+  out.scrollTop = out.scrollHeight;
+}
+
+async function playNode(id){
+  busy = true;
+  history.push(id);
+  const node = NODES[id];
+  for (const l of node.lines){
+    await typeLine(l.t, l.cls, 13);
+    if (l.say) await speak(l.t);
+    else await new Promise(r=>setTimeout(r, 350));
+  }
+  currentMenu = node.responses.filter(r=>usable(r)&&!r.hidden);
+  renderMenu(node);
+  busy = false;
+}
+
+async function routeChoice(r){
+  if (r.goto === "__restart"){
+    await new Promise(res=>setTimeout(res,400));
+    location.reload();
+    return;
+  }
+  const menuEl = document.getElementById("menu");
+  if (menuEl) menuEl.remove();
+  for (const f of (r.set || [])){
+    if (f.startsWith("-")) flags.delete(f.slice(1));
+    else flags.add(f);
+  }
+  let dest = r.goto;
+  if (dest === "__another"){
+    dest = ["reactor","signal","cryo"].find(b=>!flags.has("done_"+b)) || "hub2";
+    flags.add("done_" + dest);
+  }
+  if (dest === "__return"){
+    dest = history.pop() || "hub2";
+  }
+  currentNode = dest;
+  await playNode(currentNode);
+}
+
+async function submitCommand(raw){
+  if (busy) return;
+  print(stamp() + "  CMD> " + raw, "user");
+  const t = raw.toLowerCase();
+  const n = parseInt(t, 10);
+  if (!isNaN(n) && currentMenu && currentMenu[n-1]){
+    await routeChoice(currentMenu[n-1]);
+    return;
+  }
+  const node = NODES[currentNode];
+  let matched = null;
+  for (const r of node.responses.filter(usable)){
+    if (r.k.some(k => t.includes(k))){ matched = r; break; }
+  }
+  if (!matched){
+    busy = true;
+    await typeLine("I did not follow that, star-traveler. Try words like 'help', 'look', or 'who are you' — or pick a numbered option.", "hint", 13);
+    await speak("I did not follow that, star-traveler. Try words like help, look, or who are you.");
+    busy = false;
+    return;
+  }
+  await routeChoice(matched);
+}
+
+const cmd = document.getElementById("cmd");
+cmd.addEventListener("keydown", (e)=>{
+  if (e.key !== "Enter") return;
+  const raw = cmd.value.trim();
+  cmd.value = "";
+  if (raw) submitCommand(raw);
+});
+
+/* keep focus on input */
+document.body.addEventListener("click", ()=>cmd.focus());
+
+/* boot */
+(async ()=>{
+  await typeLine("KESTREL-9 // COLD START", "sys", 18);
+  await typeLine("MEMORY CHECK ... 64K OK", "sys", 18);
+  await typeLine(voiceDown ? "VOICE MODULE ... NO SYSTEM VOICES" : "VOICE MODULE ... OK", "sys", 18);
+  await typeLine("VISUAL UNIT ... ONLINE", "sys", 18);
+  await typeLine("", "sys");
+  if (voiceDown) await announceVoiceIssue();
+  await playNode("wake");
+  cmd.focus();
+})();
+</script>
+</body>
+</html>
